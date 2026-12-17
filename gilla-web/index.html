@@ -381,7 +381,7 @@ function mpConnect(){
  mpDisconnect();mpRole='guest';mpSetStatus('Подключаемся к общему серверу...');
  const wsUrl='wss://gilla3d-multiplayer-pt54.onrender.com';
  try{mpSocket=new WebSocket(wsUrl);}catch(e){mpSetStatus('Не удалось начать подключение.');mpRole='none';return;}
- mpSocket.onopen=()=>{mpSetStatus('Подключено к общему серверу!');mpPanel.style.display='none';};
+ mpSocket.onopen=()=>{mpSetStatus('Подключено к общему серверу!');mpPanel.style.display='none';mpSend(1);};
  mpSocket.onmessage=(ev)=>{let msg;try{msg=JSON.parse(ev.data)}catch(e){return;}
   if(msg.type==='welcome'){mpClientId=msg.id;mpRemote={};for(const [id,data] of Object.entries(msg.players||{})){if(id!==mpClientId&&data)mpRemote[id]=data;}mpUpdateCount(msg.count);if(voiceStream)Object.keys(mpRemote).forEach(rtcStartOffer);return;}
   if(msg.type==='snapshot'){for(const [id,data] of Object.entries(msg.players||{})){if(id!==mpClientId&&data)mpRemote[id]=data;}mpUpdateCount(msg.count);return;}
