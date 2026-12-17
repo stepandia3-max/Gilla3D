@@ -383,8 +383,9 @@ function mpConnect(){
  try{mpSocket=new WebSocket(wsUrl);}catch(e){mpSetStatus('Не удалось начать подключение.');mpRole='none';return;}
  mpSocket.onopen=()=>{mpSetStatus('Подключено к общему серверу!');mpPanel.style.display='none';};
  mpSocket.onmessage=(ev)=>{let msg;try{msg=JSON.parse(ev.data)}catch(e){return;}
-  if(msg.type==='welcome'){mpClientId=msg.id;mpRemote=msg.players||{};mpUpdateCount(msg.count);if(voiceStream)Object.keys(mpRemote).forEach(rtcStartOffer);return;}
-  if(msg.type==='player'){if(msg.id&&msg.id!==mpClientId)mpRemote[msg.id]=msg.data;mpUpdateCount(msg.count);return;}
+  if(msg.type==='welcome'){mpClientId=msg.id;mpRemote={};for(const [id,data] of Object.entries(msg.players||{})){if(id!==mpClientId&&data)mpRemote[id]=data;}mpUpdateCount(msg.count);if(voiceStream)Object.keys(mpRemote).forEach(rtcStartOffer);return;}
+  if(msg.type==='snapshot'){for(const [id,data] of Object.entries(msg.players||{})){if(id!==mpClientId&&data)mpRemote[id]=data;}mpUpdateCount(msg.count);return;}
+  if(msg.type==='player'){if(msg.id&&msg.id!==mpClientId&&msg.data)mpRemote[msg.id]=msg.data;mpUpdateCount(msg.count);return;}
   if(msg.type==='leave'){delete mpRemote[msg.id];rtcCleanup(msg.id);mpUpdateCount(msg.count);return;}
   if(msg.type==='join'){if(voiceStream)rtcStartOffer(msg.id);return;}
   if(msg.type==='chat'){chatAdd(msg.name,msg.text,msg.id===mpClientId);return;}
