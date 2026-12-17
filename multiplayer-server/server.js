@@ -4,7 +4,7 @@ const { WebSocketServer, WebSocket } = require('ws');
 
 const PORT = Number(process.env.PORT || 8080);
 const MAX_PLAYERS = 10;
-const TICK_MS = 50;
+const TICK_MS = 15; // accept up to ~66 updates/sec; clients normally send ~20/sec
 const players = new Map();
 
 const server = http.createServer((req, res) => {
@@ -79,14 +79,14 @@ wss.on('connection', (ws) => {
   broadcast({ type: 'join', id, count: players.size }, ws);
 
   ws.on('message', raw => {
-    const now = Date.now();
-    if (now - ws.lastUpdate < TICK_MS - 5) return;
-    ws.lastUpdate = now;
     let message;
     try { message = JSON.parse(raw.toString()); } catch { return; }
     if (message.type !== 'player') return;
     const data = cleanPlayer(message.data);
     if (!data) return;
+    const now = Date.now();
+    if (now - ws.lastUpdate < TICK_MS) return;
+    ws.lastUpdate = now;
     const entry = players.get(id);
     if (!entry) return;
     entry.data = data;
