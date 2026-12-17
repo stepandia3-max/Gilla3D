@@ -6,6 +6,7 @@ const PORT = Number(process.env.PORT || 8080);
 const MAX_PLAYERS = 10;
 const TICK_MS = 15; // accept up to ~66 updates/sec; clients normally send ~20/sec
 const players = new Map();
+const chatLastSent = new Map();
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health' || req.url === '/') {
@@ -82,6 +83,26 @@ wss.on('connection', (ws, req) => {
   ws.on('message', raw => {
     let message;
     try { message = JSON.parse(raw.toString()); } catch { return; }
+
+    if (message.type === 'chat') {
+      const now = Date.now();
+      const last = chatLastSent.get(id) || 0;
+      const text = typeof message.text === 'string' ? message.text.trim().slice(0, 300) : '';
+      if (!text || now - last < 700) return;
+      chatLastSent.set(id, now);
+      const entry = players.get(id);
+      const name = typeof message.name === 'string' ? message.name.replace(/[<>]/g, '').slice(0, 18) : '';
+      broadcast({ type: 'chat', id, name: name || 'Игрок', text, ts: now });
+      return;
+    }
+    if (message.type === 'rtc') {
+      const target = typeof message.to === 'string' ? players.get(message.to) : null;
+      if (!target || !message.signal || typeof message.signal !== 'object') return;
+      const signal = message.signal;
+      if (!['offer', 'answer', 'ice'].includes(signal.kind)) return;
+      send(target.ws, { type: 'rtc', from: id, signal });
+      return;
+    }
     if (message.type !== 'player') return;
     const data = cleanPlayer(message.data);
     if (!data) return;
@@ -98,6 +119,7 @@ wss.on('connection', (ws, req) => {
   ws.on('close', (code, reason) => {
     console.log('[GILLA] WS CLOSE', { id, code, reason: reason.toString(), before: players.size });
     players.delete(id);
+    chatLastSent.delete(id);
     broadcast({ type: 'leave', id, count: players.size });
     broadcast(countMessage());
   });
