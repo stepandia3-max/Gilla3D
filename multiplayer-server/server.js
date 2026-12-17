@@ -126,7 +126,7 @@ wss.on('connection', (ws, req) => {
   ws.on('error', () => {});
 });
 
-const heartbeat = setInterval(() => {
+const snapshotSync = setInterval(() => {\n  const snapshot = {};\n  for (const [id, entry] of players) if (entry.data) snapshot[id] = entry.data;\n  const payload = { type: 'snapshot', players: snapshot, count: players.size };\n  for (const client of wss.clients) send(client, payload);\n}, 500);\n\nconst heartbeat = setInterval(() => {
   for (const ws of wss.clients) {
     if (!ws.isAlive) { ws.terminate(); continue; }
     ws.isAlive = false;
@@ -139,7 +139,7 @@ server.listen(PORT, '0.0.0.0', () => {
 });
 
 function shutdown() {
-  clearInterval(heartbeat);
+  clearInterval(heartbeat);\n  clearInterval(snapshotSync);
   for (const ws of wss.clients) ws.close(1001, 'Server shutting down');
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 5000).unref();
