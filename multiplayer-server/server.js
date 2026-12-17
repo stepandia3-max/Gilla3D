@@ -58,7 +58,8 @@ function broadcast(payload, except) {
   }
 }
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
+  console.log('[GILLA] WS CONNECT', { path: req.url, ip: req.socket.remoteAddress, current: players.size, pid: process.pid });
   if (players.size >= MAX_PLAYERS) {
     send(ws, { type: 'count', count: players.size, full: true });
     ws.close(4001, 'Room full');
@@ -90,10 +91,12 @@ wss.on('connection', (ws) => {
     const entry = players.get(id);
     if (!entry) return;
     entry.data = data;
+    if (!entry.loggedFirstUpdate) { entry.loggedFirstUpdate = true; console.log('[GILLA] FIRST PLAYER UPDATE', { id, count: players.size }); }
     broadcast({ type: 'player', id, data, count: players.size }, ws);
   });
 
-  ws.on('close', () => {
+  ws.on('close', (code, reason) => {
+    console.log('[GILLA] WS CLOSE', { id, code, reason: reason.toString(), before: players.size });
     players.delete(id);
     broadcast({ type: 'leave', id, count: players.size });
     broadcast(countMessage());
